@@ -10,3 +10,9 @@
 !/Start SignalWalk.bat
 !/README.md
 !/LICENSE
+# README screenshots: only these exact files. They use the built-in example home and a
+# made-up network name. Check any new screenshot for private details before adding it.
+!/docs/
+/docs/*
+!/docs/screenshot-map.png
+!/docs/screenshot-plan-editor.png
