@@ -1,0 +1,12 @@
+# Allow-list: git only tracks the app's own files listed below. Anything else you put in
+# this folder stays out, including your saved maps, my-home.json, floor plan pictures,
+# screenshots, PDFs and exports, because they can show your home.
+# To add a new file to the project, add a "!/name" line for it here.
+/*
+!/.gitignore
+!/.gitattributes
+!/index.html
+!/server.py
+!/Start SignalWalk.bat
+!/README.md
+!/LICENSE

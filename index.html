@@ -1,0 +1,1980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignalWalk</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f4f4f2;
+  --panel: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --ink-3: #8f8f8f;
+  --line: rgba(11, 11, 11, 0.10);
+  --line-2: rgba(11, 11, 11, 0.16);
+  --hover: rgba(11, 11, 11, 0.05);
+  --accent: #257de0;
+  --accent-soft: rgba(37, 125, 224, 0.12);
+  --danger: #c8312f;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 6px 24px rgba(0, 0, 0, .07);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --panel: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --ink-3: #777777;
+    --line: rgba(255, 255, 255, 0.10);
+    --line-2: rgba(255, 255, 255, 0.18);
+    --hover: rgba(255, 255, 255, 0.06);
+    --accent: #338ced;
+    --accent-soft: rgba(51, 140, 237, 0.2);
+    --danger: #eb6263;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 6px 24px rgba(0, 0, 0, .4);
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--page); color: var(--ink);
+  display: grid; grid-template-rows: auto minmax(0, 1fr);
+}
+button { font: inherit; color: inherit; }
+h2 { font-size: 13px; font-weight: 650; margin: 0 0 10px; letter-spacing: .01em; display: flex; align-items: center; gap: 8px; }
+p { margin: 0; }
+.muted { color: var(--ink-2); }
+
+/* Header + live reading */
+header {
+  display: flex; align-items: center; gap: 20px; padding: 10px 20px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 650; font-size: 16px; }
+.brand svg { color: var(--accent); }
+.live { margin-left: auto; display: flex; align-items: center; gap: 14px; min-height: 40px; }
+.live .bars rect { fill: var(--line-2); transition: fill .3s; }
+.live .bars rect.on { fill: var(--ink); }
+.live-value { font-size: 20px; font-weight: 650; line-height: 1.1; }
+.live-sub { font-size: 12px; color: var(--ink-2); }
+.live-net { font-size: 12px; color: var(--ink-2); text-align: right; border-left: 1px solid var(--line); padding-left: 14px; line-height: 1.4; }
+.live-net b { color: var(--ink); font-weight: 600; }
+.live.offline .live-value { font-size: 14px; color: var(--danger); }
+.live.offline .live-sub { max-width: 46ch; }
+
+main { display: grid; grid-template-columns: 330px minmax(0, 1fr); min-height: 0; }
+
+/* Sidebar */
+aside {
+  background: var(--panel); border-right: 1px solid var(--line);
+  overflow: auto; padding: 18px 18px 28px; display: flex; flex-direction: column; gap: 26px;
+}
+.steps ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.steps li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; }
+.steps .num {
+  width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 650; border: 1.5px solid var(--line-2); color: var(--ink-2);
+}
+.steps li.done .num { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.steps li.current .num { border-color: var(--accent); color: var(--accent); }
+.steps b { font-weight: 600; }
+.steps p { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.steps .count-line { color: var(--ink); font-size: 12.5px; margin-top: 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.btn {
+  height: 30px; padding: 0 11px; border-radius: 7px; border: 1px solid var(--line-2);
+  background: var(--panel); cursor: pointer; font-size: 13px;
+}
+.btn:hover { background: var(--hover); }
+.btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--danger); }
+.btn:focus-visible, .tool:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Insights */
+.headline { display: flex; align-items: baseline; gap: 8px; }
+.headline .big { font-size: 34px; font-weight: 650; line-height: 1; }
+.headline .what { color: var(--ink-2); font-size: 13px; line-height: 1.3; }
+.basis { font-size: 12px; color: var(--ink-3); margin-top: 6px; }
+.bands { margin: 14px 0 4px; display: flex; flex-direction: column; gap: 5px; }
+.band { display: grid; grid-template-columns: 12px 70px 1fr 36px; align-items: center; gap: 8px; font-size: 12.5px; }
+.band .sw { width: 12px; height: 12px; border-radius: 3px; }
+.band .track { height: 6px; border-radius: 3px; background: var(--hover); overflow: hidden; }
+.band .fill { height: 100%; border-radius: 3px; background: var(--ink-3); }
+.band .pct { text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tips { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.tips li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; font-size: 13px; }
+.tips li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ink-3); margin: 7px 0 0 5px; }
+.tips li.warn::before { background: #dc3c3d; }
+.tips li.good::before { background: #257de0; }
+
+/* Measurement list */
+.count { font-weight: 500; color: var(--ink-3); }
+.points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.points li {
+  display: grid; grid-template-columns: 12px 1fr auto 64px 22px; align-items: center; gap: 8px;
+  padding: 6px 4px; border-radius: 6px; font-size: 13px;
+}
+.points li:hover { background: var(--hover); }
+.points li.none-yet { display: block; color: var(--ink-2); padding: 0; }
+.points .sw { width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line-2); }
+.points small { display: block; color: var(--ink-3); font-size: 11.5px; }
+.points .pv { font-weight: 600; text-align: right; }
+.points .pv small { display: inline; font-weight: 400; }
+.points .pq { color: var(--ink-2); font-size: 12px; }
+.points .x { border: 0; background: none; cursor: pointer; color: var(--ink-3); font-size: 17px; line-height: 1; border-radius: 4px; padding: 2px 4px; }
+.points .x:hover { color: var(--danger); background: var(--hover); }
+
+/* Settings */
+details.settings summary { cursor: pointer; font-size: 13px; font-weight: 650; }
+.settings .fields { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font-size: 13px; }
+.settings label { display: grid; grid-template-columns: 1fr 92px; align-items: center; gap: 8px; }
+.settings input[type=number] { width: 100%; height: 28px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--panel); padding: 0 8px; font: inherit; color: inherit; }
+.settings .note { font-size: 12px; color: var(--ink-3); margin-top: -4px; }
+
+/* Map column */
+.mapcol { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px 18px 14px; gap: 10px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tool {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px;
+  border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 13px;
+}
+.tool svg { flex: none; }
+.tool:hover { background: var(--hover); }
+.tool[aria-pressed="true"] { background: var(--ink); color: var(--panel); border-color: transparent; }
+.tool:disabled { opacity: .45; cursor: default; }
+.sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
+.seg { display: inline-flex; margin-left: auto; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.seg button { border: 0; background: none; height: 30px; padding: 0 11px; cursor: pointer; font-size: 13px; color: var(--ink-2); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+
+.stage { flex: 1; min-height: 0; position: relative; }
+.stage.dropping #map { outline: 3px dashed var(--accent); outline-offset: 4px; }
+
+/* Floor plan editor */
+.modal { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .55); display: grid; place-items: center; padding: 24px; }
+.modal[hidden] { display: none; }
+.modal-card {
+  width: min(1000px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px;
+  background: var(--panel); border-radius: 14px; padding: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+}
+.modal-head { display: flex; flex-direction: column; gap: 2px; }
+.modal-head b { font-size: 16px; }
+.modal-head span { color: var(--ink-2); font-size: 13px; }
+.pe-stage { height: min(62vh, 620px); display: grid; place-items: center; background: repeating-conic-gradient(var(--hover) 0 25%, transparent 0 50%) 0 0 / 16px 16px; border-radius: 8px; }
+#peCanvas { cursor: crosshair; touch-action: none; border-radius: 2px; }
+.pe-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pe-tools .grow { flex: 1; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin-left: 6px; cursor: pointer; }
+#map { position: absolute; inset: 0; margin: auto; background: #fff; border-radius: 10px; box-shadow: var(--shadow); touch-action: none; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.empty[hidden] { display: none; }
+.empty-card {
+  pointer-events: auto; max-width: 430px; text-align: center; padding: 22px 24px;
+  background: rgba(255, 255, 255, .96); color: #191919; border-radius: 12px; box-shadow: var(--shadow);
+}
+.empty-card h3 { margin: 0 0 6px; font-size: 17px; }
+.empty-card p { color: #555; font-size: 13.5px; }
+.empty-card .row { justify-content: center; margin-top: 14px; }
+.empty-card .btn { background: #fff; color: #191919; border-color: rgba(0,0,0,.16); }
+.empty-card .btn.primary { background: #257de0; color: #fff; }
+
+.tip {
+  position: absolute; pointer-events: none; z-index: 5; background: #191919; color: #efefef;
+  padding: 6px 9px; border-radius: 7px; font-size: 12.5px; line-height: 1.35; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0,0,0,.25);
+}
+.tip span { color: #b5b5b5; font-size: 11.5px; }
+.ask {
+  position: absolute; z-index: 6; display: flex; gap: 6px; align-items: end; transform: translate(-50%, 14px);
+  background: var(--panel); padding: 10px; border-radius: 10px; box-shadow: var(--shadow); border: 1px solid var(--line);
+}
+.ask[hidden] { display: none; }
+.ask label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); }
+.ask input { height: 30px; width: 190px; border-radius: 6px; border: 1px solid var(--line-2); padding: 0 8px; font: inherit; font-size: 14px; color: var(--ink); background: var(--panel); }
+.pill {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 6;
+  background: #191919; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13.5px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.25); display: flex; align-items: center; gap: 10px; white-space: nowrap;
+}
+.pill[hidden] { display: none; }
+.pill button { border: 0; border-radius: 999px; background: #fff; color: #191919; font-weight: 600; font-size: 12.5px; padding: 4px 12px; cursor: pointer; }
+.rec { width: 10px; height: 10px; border-radius: 50%; background: #ec4647; animation: blink 1s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .35; } }
+.viewnote {
+  position: absolute; z-index: 4; pointer-events: none; display: flex; align-items: center; gap: 7px;
+  background: rgba(255,255,255,.96); color: #191919; font-size: 12px; font-weight: 500;
+  padding: 4px 11px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.18);
+}
+.viewnote[hidden], .stage:has(#walkPill:not([hidden]), #measuring:not([hidden])) .viewnote { display: none; }
+.viewnote i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.viewnote i.real { background: #257de0; }
+.viewnote i.guess { background: #fbb315; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+#measuring { top: 14px; }
+#toast { bottom: 16px; max-width: 90%; white-space: normal; text-align: center; }
+#toast.error { background: #a82a2b; }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Bottom bar + legend */
+.bottombar { display: flex; justify-content: space-between; align-items: flex-end; gap: 28px; }
+.hint { color: var(--ink-2); font-size: 13px; max-width: 52ch; min-height: 2.9em; }
+.hint b { color: var(--ink); font-weight: 600; }
+.legend { width: min(500px, 55%); flex: none; }
+.legend-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); margin-bottom: 9px; }
+.legend-head b { color: var(--ink); }
+.lwrap { position: relative; }
+.lbar { position: relative; height: 12px; border-radius: 6px; }
+.lbar i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--panel); transform: translateX(-1px); }
+.lmark { position: absolute; top: -8px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 7px solid var(--ink); transform: translateX(-6px); transition: left .4s; }
+.lmark[hidden] { display: none; }
+.lbands, .lticks { position: relative; height: 16px; font-size: 11.5px; }
+.lbands { color: var(--ink); margin-top: 4px; }
+.lticks { color: var(--ink-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lbands span { position: absolute; text-align: center; white-space: nowrap; }
+.lticks span { position: absolute; transform: translateX(-50%); }
+
+@media (max-width: 980px) {
+  main { grid-template-columns: 1fr; grid-template-rows: minmax(520px, 1fr) auto; }
+  aside { order: 2; border-right: 0; border-top: 1px solid var(--line); }
+  .live-net { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M6 12.6a9 9 0 0 1 12 0"/><path d="M9.4 16.1a4 4 0 0 1 5.2 0"/><circle cx="12" cy="19.5" r="1.3" fill="currentColor" stroke="none"/></svg>
+    SignalWalk
+  </div>
+  <div class="live" id="live" aria-live="polite">
+    <svg class="bars" id="liveBars" viewBox="0 0 20 16" width="22" height="18" aria-hidden="true">
+      <rect x="0" y="11" width="3.5" height="5" rx="1"/><rect x="5.5" y="7.5" width="3.5" height="8.5" rx="1"/>
+      <rect x="11" y="4" width="3.5" height="12" rx="1"/><rect x="16.5" y="0.5" width="3.5" height="15.5" rx="1"/>
+    </svg>
+    <div>
+      <div class="live-value" id="liveValue">—</div>
+      <div class="live-sub" id="liveSub">Looking for your Wi‑Fi…</div>
+    </div>
+    <div class="live-net" id="liveNet" hidden></div>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <section class="steps">
+      <h2>Map your Wi‑Fi in 3 steps</h2>
+      <ol>
+        <li id="step1"><span class="num">1</span><div>
+          <b>Draw your home</b>
+          <p>Upload a picture of your floor plan (a photo or screenshot works; you can also paste one with Ctrl+V), or draw the walls with the Wall tools.</p>
+          <div class="row"><button class="btn primary" data-act="home" hidden>Load my home</button><button class="btn" data-act="upload">Upload floor plan</button><button class="btn" data-act="example">Use example</button></div>
+        </div></li>
+        <li id="step2"><span class="num">2</span><div>
+          <b>Mark your router</b>
+          <p>Pick <b>Router</b> in the toolbar and click where it stands.</p>
+        </div></li>
+        <li id="step3"><span class="num">3</span><div>
+          <b>Walk around and measure</b>
+          <p>Carry this laptop around. These read your real Wi‑Fi signal:</p>
+          <p><b>Walk &amp; record</b> (fastest): click where you are, walk slowly, and click again wherever you stop or turn. Every reading on the way is saved.</p>
+          <p><b>Measure</b>: click where you stand and hold still for 4 seconds.</p>
+          <p>Cover every room, plus the places where Wi‑Fi feels slow.</p>
+          <p class="count-line" id="step3count"></p>
+        </div></li>
+      </ol>
+    </section>
+
+    <section id="insights"></section>
+
+    <section>
+      <h2>Measurements <span class="count" id="pointsCount"></span></h2>
+      <ul class="points" id="pointsList"></ul>
+    </section>
+
+    <details class="settings">
+      <summary>Settings and saving</summary>
+      <div class="fields">
+        <label>Map width (meters) <input type="number" id="setWidth" min="2" max="200" step="0.5"></label>
+        <p class="note">Easier: use the <b>Scale</b> tool on a wall you know the length of.</p>
+        <label>Thin wall blocks (dB) <input type="number" id="setThin" min="0" max="40" step="1"></label>
+        <label>Thick wall blocks (dB) <input type="number" id="setThick" min="0" max="60" step="1"></label>
+        <p class="note">Thin = normal inside walls. Thick = concrete, brick, bathroom tiles, outer walls.</p>
+        <div class="row">
+          <button class="btn" id="btnExport">Save to file</button>
+          <button class="btn" id="btnImport">Open file</button>
+          <button class="btn" id="btnRemovePlan">Remove floor plan picture</button>
+        </div>
+        <div class="row">
+          <button class="btn danger" id="btnClearPts">Delete all measurements</button>
+          <button class="btn danger" id="btnReset">Start over</button>
+        </div>
+      </div>
+    </details>
+  </aside>
+
+  <div class="mapcol">
+    <div class="toolbar" role="toolbar" aria-label="Map tools">
+      <button class="tool" data-tool="select" title="Select and move (V)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.8l9.2 5.4-4 1.1-2 3.7z" fill="currentColor"/></svg>Select</button>
+      <button class="tool" data-tool="wall" title="Draw a normal wall (W)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5l11-11" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Wall</button>
+      <button class="tool" data-tool="thick" title="Draw a thick wall: concrete, brick, tiles (T)"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l10-10" stroke="currentColor" stroke-width="4.2" stroke-linecap="round"/></svg>Thick wall</button>
+      <button class="tool" data-tool="router" title="Mark the router (R)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M1.8 6a9 9 0 0 1 12.4 0"/><path d="M4.3 8.6a5.4 5.4 0 0 1 7.4 0"/><circle cx="8" cy="12" r="1.3" fill="currentColor" stroke="none"/></svg>Router</button>
+      <button class="tool" data-tool="measure" title="Measure where you stand (M)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="8" cy="8" r="5"/><circle cx="8" cy="8" r="1.6" fill="currentColor" stroke="none"/><path d="M8 0.8v2.4M8 12.8v2.4M0.8 8h2.4M12.8 8h2.4"/></svg>Measure</button>
+      <button class="tool" data-tool="walk" title="Walk and record real readings as you move (K)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 13c2.5-1 3-4 5.5-4.5S12 5 13 3" stroke-dasharray="0.1 3"/><circle cx="3" cy="13" r="1.8" fill="currentColor" stroke="none"/><circle cx="13" cy="3" r="1.8" fill="currentColor" stroke="none"/></svg>Walk &amp; record</button>
+      <button class="tool" data-tool="label" title="Name a room (L)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 3.5h10M8 3.5v9.5"/></svg>Room name</button>
+      <button class="tool" data-tool="scale" title="Set the scale (S)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1" y="5" width="14" height="6" rx="1.2"/><path d="M4.5 5v2.6M8 5v2M11.5 5v2.6"/></svg>Scale</button>
+      <button class="tool" data-tool="erase" title="Delete things (E)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>Delete</button>
+      <span class="sep"></span>
+      <button class="tool" id="btnUndo" title="Undo (Ctrl+Z)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 2.5L2.5 5.5l3 3"/><path d="M2.5 5.5h6.5a4.5 4.5 0 0 1 0 9H6"/></svg>Undo</button>
+      <div class="seg" role="group" aria-label="What the colours show">
+        <button data-view="combined" title="Router position + walls, corrected by your measurements">Best estimate</button>
+        <button data-view="measured" title="Only your measurements, nothing guessed">Measured only</button>
+        <button data-view="model" title="Only the router position and walls">Router only</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="map" role="img" aria-label="Floor plan with a Wi‑Fi signal strength map"></canvas>
+      <div class="empty" id="empty" hidden>
+        <div class="empty-card">
+          <h3>Start with a map of your home</h3>
+          <p>Upload a picture of your floor plan (a photo or screenshot), paste one with Ctrl+V, drop it here, or draw the walls yourself. Not sure how it works? Try the example first.</p>
+          <div class="row">
+            <button class="btn primary" data-act="upload">Upload floor plan</button>
+            <button class="btn" data-act="draw">Draw walls</button>
+            <button class="btn" data-act="example">Try example</button>
+          </div>
+        </div>
+      </div>
+      <div class="tip" id="tip" hidden></div>
+      <form class="ask" id="ask" hidden><label><span></span><input autocomplete="off"></label><button class="btn primary" type="submit">OK</button></form>
+      <div class="viewnote" id="viewNote" hidden></div>
+      <div class="pill" id="measuring" hidden></div>
+      <div class="pill" id="walkPill" hidden style="top:14px"></div>
+      <div class="pill" id="toast" hidden></div>
+    </div>
+
+    <div class="bottombar">
+      <div class="hint" id="hint"></div>
+      <div class="legend" aria-label="Colour scale for Wi‑Fi signal strength">
+        <div class="legend-head"><span>Signal strength (dBm, closer to 0 is stronger)</span><span id="legendYou"></span></div>
+        <div class="lwrap">
+          <div class="lmark" id="legendMark" hidden></div>
+          <div class="lbar" id="legendBar"></div>
+          <div class="lbands" id="legendBands"></div>
+          <div class="lticks" id="legendTicks"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="modal" id="planEditor" hidden role="dialog" aria-modal="true" aria-labelledby="peTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <b id="peTitle">Prepare your floor plan</b>
+      <span>Drag a box around your home. Leave out addresses, logos and phone screen bars: only the part inside the box is kept.</span>
+    </div>
+    <div class="pe-stage" id="peStage"><canvas id="peCanvas" aria-label="Floor plan picture, drag to choose the part to keep"></canvas></div>
+    <div class="pe-tools">
+      <button class="btn" id="peRotL" type="button" title="Rotate left">⟲ Rotate</button>
+      <button class="btn" id="peRotR" type="button" title="Rotate right">⟳ Rotate</button>
+      <button class="btn" id="peFit" type="button" title="Box around the drawing">Fit to drawing</button>
+      <button class="btn" id="peAll" type="button">Whole picture</button>
+      <label class="chk" title="Makes the paper white and the lines dark. Turn off for colour plans that look worse cleaned."><input type="checkbox" id="peClean" checked> Clean up (white paper, dark lines)</label>
+      <span class="grow"></span>
+      <button class="btn" id="peCancel" type="button">Cancel</button>
+      <button class="btn primary" id="peOk" type="button">Use this plan</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="planFile" accept="image/*" hidden>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+
+<script>
+(() => {
+'use strict';
+
+// ---------- Constants ----------
+const W = 1000, H = 680;            // logical map size (pixels)
+const CELL = 5, GW = W / CELL, GH = H / CELL;
+const STORE_KEY = 'signalwalk/v1', OLD_STORE_KEY = 'wifi-map/v1';
+const SAMPLES = 6, SAMPLE_GAP = 650; // one measurement = 6 readings ~4 s
+const LABEL_FONT = '600 14px system-ui, -apple-system, "Segoe UI", sans-serif';
+const VALUE_FONT = '600 11.5px system-ui, -apple-system, "Segoe UI", sans-serif';
+
+const QUALITY = [
+  { min: -50, label: 'Excellent', note: 'Great for everything' },
+  { min: -60, label: 'Good', note: 'Fast and reliable' },
+  { min: -67, label: 'OK', note: 'Fine for browsing and video calls' },
+  { min: -75, label: 'Weak', note: 'Slow, video may freeze' },
+  { min: -Infinity, label: 'Dead zone', note: 'Drops out or barely works' },
+];
+const bandIndex = v => QUALITY.findIndex(q => v >= q.min);
+const quality = v => QUALITY[bandIndex(v)];
+
+// Diverging scale around -67 dBm ("good enough"): blue = strong, grey = borderline, red = weak.
+const STOPS = [
+  [-90, [122, 18, 22]],
+  [-80, [205, 52, 54]],
+  [-73, [240, 150, 140]],
+  [-67, [229, 229, 229]],
+  [-61, [157, 200, 247]],
+  [-52, [51, 140, 237]],
+  [-42, [23, 87, 172]],
+  [-30, [14, 61, 126]],
+];
+function rgbAt(v) {
+  if (v <= STOPS[0][0]) return STOPS[0][1];
+  for (let i = 1; i < STOPS.length; i++) {
+    if (v <= STOPS[i][0]) {
+      const [v0, c0] = STOPS[i - 1], [v1, c1] = STOPS[i], t = (v - v0) / (v1 - v0);
+      return [c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t, c0[2] + (c1[2] - c0[2]) * t];
+    }
+  }
+  return STOPS[STOPS.length - 1][1];
+}
+const css = c => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
+const fmt = v => (Math.round(v) < 0 ? '−' : '') + Math.abs(Math.round(v));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+const $ = s => document.querySelector(s);
+
+// ---------- State ----------
+function defaults() {
+  return { mapWidthM: 14, thinLoss: 5, thickLoss: 14, planOpacity: 1, plan: null,
+           walls: [], router: null, labels: [], points: [], view: 'combined' };
+}
+// Network names and router hardware addresses (BSSIDs) are never stored as they are.
+// A saved map only keeps a fingerprint made with a random key that never leaves this
+// browser: enough to tell networks apart, useless for finding where someone lives.
+const SALT_KEY = 'signalwalk/salt';
+const salt = (() => {
+  let s = null;
+  try { s = localStorage.getItem(SALT_KEY); } catch (e) { /* storage blocked */ }
+  if (!s) {
+    const a = new Uint8Array(16); crypto.getRandomValues(a);
+    s = [...a].map(b => b.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem(SALT_KEY, s); } catch (e) { /* storage blocked */ }
+  }
+  return s;
+})();
+function fingerprint(v) {
+  if (!v) return '';
+  const s = salt + '|' + String(v);
+  let a = 0x811c9dc5, b = 0x9747b28c;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+
+// Everything that comes from storage or from a file is rebuilt field by field here, so a
+// damaged or hand-made map file can't inject markup or odd values into the page.
+const num = (v, d = 0) => (v !== null && v !== '' && Number.isFinite(+v)) ? +v : d;
+const str = (v, max = 40) => (typeof v === 'string' || typeof v === 'number') ? String(v).slice(0, max) : '';
+const safeId = v => (typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v)) ? v : uid();
+const list = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object').slice(0, 5000) : [];
+const coord = (v, max) => clamp(num(v), -max, 2 * max);
+function sanitizeState(o) {
+  const s = defaults();
+  if (!o || typeof o !== 'object') return s;
+  s.mapWidthM = clamp(num(o.mapWidthM, 14), 2, 200);
+  s.thinLoss = clamp(num(o.thinLoss, 5), 0, 40);
+  s.thickLoss = clamp(num(o.thickLoss, 14), 0, 60);
+  s.planOpacity = clamp(num(o.planOpacity, 1), 0, 1);
+  s.view = ['combined', 'measured', 'model'].includes(o.view) ? o.view : 'combined';
+  const p = o.plan;
+  if (p && typeof p.src === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(p.src)) {
+    s.plan = { src: p.src, x: coord(p.x, W), y: coord(p.y, H), w: clamp(num(p.w, W), 10, 3 * W), h: clamp(num(p.h, H), 10, 3 * H) };
+  }
+  s.walls = list(o.walls).map(w => ({
+    id: safeId(w.id), kind: w.kind === 'thick' ? 'thick' : 'thin',
+    x1: coord(w.x1, W), y1: coord(w.y1, H), x2: coord(w.x2, W), y2: coord(w.y2, H),
+  }));
+  const r = o.router;
+  s.router = r && typeof r === 'object' && Number.isFinite(+r.x) && Number.isFinite(+r.y) ? { x: clamp(+r.x, 0, W), y: clamp(+r.y, 0, H) } : null;
+  s.labels = list(o.labels).filter(l => str(l.text).trim()).map(l => ({ id: safeId(l.id), x: clamp(num(l.x), 0, W), y: clamp(num(l.y), 0, H), text: str(l.text).trim() }));
+  s.points = list(o.points).filter(q => Number.isFinite(+q.rssi)).map(q => {
+    const pt = {
+      id: safeId(q.id), x: clamp(num(q.x), 0, W), y: clamp(num(q.y), 0, H),
+      rssi: clamp(Math.round(+q.rssi), -120, 0), pct: clamp(Math.round(num(q.pct)), 0, 100),
+      n: clamp(Math.round(num(q.n, 1)), 1, 100), spread: clamp(num(q.spread), 0, 100),
+      band: str(q.band, 12), channel: str(q.channel, 8), rx: clamp(num(q.rx), 0, 100000),
+      t: num(q.t, Date.now()),
+      // older saves kept the real network name and router address: replace them with fingerprints
+      net: q.net ? str(q.net, 20) : fingerprint(q.ssid),
+      ap: q.ap ? str(q.ap, 20) : fingerprint(q.bssid),
+    };
+    if (q.walkId) pt.walkId = safeId(q.walkId);
+    return pt;
+  });
+  return s;
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY) ?? localStorage.getItem(OLD_STORE_KEY);
+    if (raw) return sanitizeState(JSON.parse(raw));
+  } catch (e) { /* ignore */ }
+  return defaults();
+}
+let state = load();
+let saveWarned = false;
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state)); saveWarned = false;
+    localStorage.removeItem(OLD_STORE_KEY); // older format, which held network details
+  }
+  catch (e) { if (!saveWarned) { toast('Could not save in the browser. The floor plan picture may be too large.', true); saveWarned = true; } }
+}
+const ppm = () => W / state.mapWidthM; // pixels per meter
+
+const undoStack = [];
+function pushUndo() {
+  undoStack.push(JSON.stringify({ walls: state.walls, router: state.router, labels: state.labels, points: state.points }));
+  if (undoStack.length > 100) undoStack.shift();
+}
+function undo() {
+  if (walk) stopWalk();
+  const s = undoStack.pop();
+  if (!s) { toast('Nothing to undo.'); return; }
+  Object.assign(state, JSON.parse(s));
+  selected = null; hover = null;
+  changed();
+}
+
+// ---------- Canvas setup ----------
+const stage = $('#stage'), canvas = $('#map'), ctx = canvas.getContext('2d');
+let viewScale = 1, dpr = 1;
+function fit() {
+  const r = stage.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  viewScale = Math.min(r.width / W, r.height / H);
+  dpr = window.devicePixelRatio || 1;
+  canvas.style.width = W * viewScale + 'px';
+  canvas.style.height = H * viewScale + 'px';
+  canvas.width = Math.round(W * viewScale * dpr);
+  canvas.height = Math.round(H * viewScale * dpr);
+  const vn = $('#viewNote');
+  vn.style.top = (r.height - H * viewScale) / 2 + 8 + 'px';
+  vn.style.right = (r.width - W * viewScale) / 2 + 8 + 'px';
+  requestDraw();
+}
+new ResizeObserver(fit).observe(stage);
+
+function toLogical(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+function toStage(x, y) {
+  const r = canvas.getBoundingClientRect(), s = stage.getBoundingClientRect();
+  return { x: r.left - s.left + x / W * r.width, y: r.top - s.top + y / H * r.height };
+}
+
+let planImg = null;
+function loadPlanImage() {
+  planImg = null;
+  if (!state.plan) { requestDraw(); return; }
+  const img = new Image();
+  img.onload = () => { planImg = img; requestDraw(); };
+  img.src = state.plan.src;
+}
+
+// ---------- Geometry ----------
+function crosses(ax, ay, bx, by, cx, cy, dx, dy) {
+  const rx = bx - ax, ry = by - ay, sx = dx - cx, sy = dy - cy;
+  const den = rx * sy - ry * sx;
+  if (den === 0) return false;
+  const qx = cx - ax, qy = cy - ay;
+  const t = (qx * sy - qy * sx) / den, u = (qx * ry - qy * rx) / den;
+  return t > 0 && t < 1 && u >= 0 && u <= 1;
+}
+function wallsBetween(x1, y1, x2, y2) {
+  let thin = 0, thick = 0;
+  for (const w of state.walls) if (crosses(x1, y1, x2, y2, w.x1, w.y1, w.x2, w.y2)) w.kind === 'thick' ? thick++ : thin++;
+  return { thin, thick, loss: thin * state.thinLoss + thick * state.thickLoss };
+}
+function distSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+  const t = L ? clamp(((px - x1) * dx + (py - y1) * dy) / L, 0, 1) : 0;
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+function homeBounds() {
+  if (state.walls.length >= 2) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const w of state.walls) {
+      x0 = Math.min(x0, w.x1, w.x2); y0 = Math.min(y0, w.y1, w.y2);
+      x1 = Math.max(x1, w.x1, w.x2); y1 = Math.max(y1, w.y1, w.y2);
+    }
+    if (x1 - x0 > 40 && y1 - y0 > 40) return { x0, y0, x1, y1 };
+  }
+  if (state.plan) return { x0: state.plan.x, y0: state.plan.y, x1: state.plan.x + state.plan.w, y1: state.plan.y + state.plan.h };
+  return null;
+}
+function nearestLabel(x, y, maxM = 4) {
+  let best = null, bd = maxM * ppm();
+  for (const l of state.labels) { const d = Math.hypot(l.x - x, l.y - y); if (d < bd) { bd = d; best = l.text; } }
+  return best;
+}
+function regionName(x, y, b) {
+  b = b || { x0: 0, y0: 0, x1: W, y1: H };
+  const fx = (x - b.x0) / (b.x1 - b.x0), fy = (y - b.y0) / (b.y1 - b.y0);
+  const h = fx < 1 / 3 ? 'left' : fx > 2 / 3 ? 'right' : '';
+  const v = fy < 1 / 3 ? 'top' : fy > 2 / 3 ? 'bottom' : '';
+  if (!h && !v) return 'the middle of your home';
+  if (h && v) return `the ${v}-${h} corner`;
+  return `the ${v || h} side`;
+}
+
+// ---------- Signal model ----------
+// Received signal ≈ A − n·10·log10(distance) − (loss of each wall in between).
+// A and n are fitted to your measurements when there are enough of them.
+// Wall loss is averaged over a small ring of points around the router, because
+// real Wi‑Fi bends around door frames: this gives soft shadows instead of sharp beams.
+function softWallLoss(srcs, x, y) {
+  let s = 0;
+  for (const o of srcs) s += wallsBetween(o.x, o.y, x, y).loss;
+  return s / srcs.length;
+}
+function buildModel() {
+  const r = state.router;
+  if (!r) return null;
+  const m = ppm(), off = 0.6 * m;
+  const srcs = [r];
+  for (let k = 0; k < 6; k++) srcs.push({ x: r.x + off * Math.cos(k * Math.PI / 3 + 0.3), y: r.y + off * Math.sin(k * Math.PI / 3 + 0.3) });
+  const pts = state.points.map(p => {
+    const d = Math.max(Math.hypot(p.x - r.x, p.y - r.y) / m, 0.5);
+    return { x: 10 * Math.log10(d), y: p.rssi + softWallLoss(srcs, p.x, p.y) };
+  });
+  let n = 2.2, a = -38;
+  if (pts.length >= 4) {
+    const mx = mean(pts.map(p => p.x)), my = mean(pts.map(p => p.y));
+    let sxx = 0, sxy = 0;
+    for (const p of pts) { sxx += (p.x - mx) ** 2; sxy += (p.x - mx) * (p.y - my); }
+    if (sxx / pts.length > 0.6) n = clamp(-sxy / sxx, 1.6, 4.0);
+  }
+  if (pts.length) a = mean(pts.map(p => p.y + n * p.x));
+  return { a, n, r, srcs };
+}
+function predict(model, x, y) {
+  const d = Math.max(Math.hypot(x - model.r.x, y - model.r.y) / ppm(), 0.5);
+  return model.a - model.n * 10 * Math.log10(d) - softWallLoss(model.srcs, x, y);
+}
+function effectiveView() {
+  const hasR = !!state.router, n = state.points.length;
+  if (state.view === 'model') return hasR ? 'model' : 'none';
+  if (state.view === 'measured') return n ? 'measured' : 'none';
+  return hasR ? 'combined' : (n ? 'measured' : 'none');
+}
+
+const fieldCanvas = document.createElement('canvas');
+fieldCanvas.width = GW; fieldCanvas.height = GH;
+const fctx = fieldCanvas.getContext('2d');
+let field = null, fieldDirty = true;
+
+function computeField() {
+  fieldDirty = false;
+  const mode = effectiveView();
+  const model = buildModel();
+  const pts = state.points, m2 = ppm() ** 2;
+  const bounds = homeBounds();
+  const vals = new Float32Array(GW * GH), alph = new Float32Array(GW * GH);
+  const img = fctx.createImageData(GW, GH), px = img.data;
+  const res = model ? pts.map(p => p.rssi - predict(model, p.x, p.y)) : [];
+  const PRIOR = 1 / (2.5 * 2.5); // measurements correct the estimate within ~2.5 m
+  const bandArea = [0, 0, 0, 0, 0];
+  let area = 0, minCell = null;
+
+  if (mode !== 'none') {
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const x = (gx + 0.5) * CELL, y = (gy + 0.5) * CELL, i = gy * GW + gx;
+      let v, a = 1;
+      if (mode === 'measured') {
+        let sw = 0, sv = 0, dmin = Infinity;
+        for (const p of pts) {
+          const d2 = ((x - p.x) ** 2 + (y - p.y) ** 2) / m2;
+          if (d2 < dmin) dmin = d2;
+          const w = 1 / (d2 + 0.04); sw += w; sv += w * p.rssi;
+        }
+        v = sv / sw;
+        const d = Math.sqrt(dmin);
+        a = d <= 1.5 ? 1 : d >= 3.5 ? 0 : 1 - (d - 1.5) / 2;
+      } else {
+        v = predict(model, x, y);
+        if (mode === 'combined' && pts.length) {
+          let sw = PRIOR, sr = 0;
+          for (let k = 0; k < pts.length; k++) {
+            const p = pts[k], w = 1 / (((x - p.x) ** 2 + (y - p.y) ** 2) / m2 + 0.04);
+            sw += w; sr += w * res[k];
+          }
+          v += sr / sw;
+        }
+      }
+      vals[i] = v; alph[i] = a;
+    }
+    if (mode !== 'measured') boxBlur(vals, 2);
+    for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+      const x = (gx + 0.5) * CELL, y = (gy + 0.5) * CELL, i = gy * GW + gx;
+      const v = vals[i], a = alph[i];
+      const c = rgbAt(v), o = i * 4;
+      px[o] = c[0]; px[o + 1] = c[1]; px[o + 2] = c[2]; px[o + 3] = Math.round(a * 255);
+      const inside = !bounds || (x >= bounds.x0 && x <= bounds.x1 && y >= bounds.y0 && y <= bounds.y1);
+      if (inside && a > 0.5) {
+        area++; bandArea[bandIndex(v)]++;
+        if (!minCell || v < minCell.v) minCell = { x, y, v };
+      }
+    }
+  }
+  fctx.clearRect(0, 0, GW, GH);
+  fctx.putImageData(img, 0, 0);
+  field = { mode, model, vals, alph, bounds, bandArea, area, minCell };
+  renderInsights();
+}
+function boxBlur(a, r) {
+  const tmp = new Float32Array(a.length);
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    let s = 0, n = 0;
+    for (let k = -r; k <= r; k++) { const xx = x + k; if (xx >= 0 && xx < GW) { s += a[y * GW + xx]; n++; } }
+    tmp[y * GW + x] = s / n;
+  }
+  for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
+    let s = 0, n = 0;
+    for (let k = -r; k <= r; k++) { const yy = y + k; if (yy >= 0 && yy < GH) { s += tmp[yy * GW + x]; n++; } }
+    a[y * GW + x] = s / n;
+  }
+}
+function fieldAt(x, y) {
+  if (!field || field.mode === 'none') return null;
+  const gx = clamp(Math.floor(x / CELL), 0, GW - 1), gy = clamp(Math.floor(y / CELL), 0, GH - 1), i = gy * GW + gx;
+  if (field.alph[i] < 0.15) return null;
+  const b = field.bounds;
+  if (b && (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1)) return null;
+  return field.vals[i];
+}
+
+// ---------- Drawing ----------
+let drawQueued = false;
+function requestDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(draw); } }
+function invalidate() { fieldDirty = true; requestDraw(); }
+
+function haloText(text, x, y, font, color = '#191919', align = 'center') {
+  ctx.font = font; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+
+function draw() {
+  drawQueued = false;
+  if (fieldDirty) computeField();
+  const s = viewScale * dpr;
+  ctx.setTransform(s, 0, 0, s, 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+
+  // Dot grid (shows where there is no data)
+  const m = ppm();
+  let step = 0.5; while (step * m < 24) step *= 2;
+  ctx.fillStyle = '#d4d4d4';
+  for (let x = step * m; x < W; x += step * m) for (let y = step * m; y < H; y += step * m) {
+    ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Heat map
+  if (field && field.mode !== 'none') {
+    ctx.save();
+    const b = field.bounds;
+    if (b) { ctx.beginPath(); ctx.rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0); ctx.clip(); }
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(fieldCanvas, 0, 0, W, H);
+    ctx.restore();
+  }
+
+  // Floor plan picture (multiplied so its lines and text stay visible over the colours)
+  if (planImg && state.plan) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = state.planOpacity;
+    ctx.drawImage(planImg, state.plan.x, state.plan.y, state.plan.w, state.plan.h);
+    ctx.restore();
+  }
+
+  // Walls
+  ctx.lineCap = 'round';
+  const isHot = (type, item) => (hover && hover.item === item && (tool === 'erase' || tool === 'select')) || (selected && selected.item === item);
+  for (const w of state.walls) {
+    const hot = isHot('wall', w);
+    if (hot) {
+      ctx.strokeStyle = tool === 'erase' ? 'rgba(220,60,61,0.45)' : 'rgba(37,125,224,0.45)';
+      ctx.lineWidth = (w.kind === 'thick' ? 8 : 4) + 8;
+      ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
+    }
+    ctx.strokeStyle = w.kind === 'thick' ? '#1d1d1d' : '#454545';
+    ctx.lineWidth = w.kind === 'thick' ? 8 : 4;
+    ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
+  }
+  if (tool === 'select' && selected && (selected.type === 'wall' || selected.type === 'wallEnd')) {
+    const w = selected.item;
+    for (const [x, y] of [[w.x1, w.y1], [w.x2, w.y2]]) {
+      ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#257de0'; ctx.stroke();
+    }
+  }
+
+  // Wall / scale preview
+  const pv = preview || pendingScale;
+  if (pv) {
+    ctx.save();
+    if (pv.kind === 'scale') {
+      ctx.strokeStyle = '#257de0'; ctx.lineWidth = 2.5; ctx.setLineDash([8, 6]);
+    } else {
+      ctx.strokeStyle = pv.kind === 'thick' ? 'rgba(29,29,29,.7)' : 'rgba(69,69,69,.7)';
+      ctx.lineWidth = pv.kind === 'thick' ? 8 : 4;
+    }
+    ctx.beginPath(); ctx.moveTo(pv.x1, pv.y1); ctx.lineTo(pv.x2, pv.y2); ctx.stroke();
+    ctx.restore();
+    const len = Math.hypot(pv.x2 - pv.x1, pv.y2 - pv.y1);
+    if (len > 12 && pv.kind !== 'scale') {
+      haloText(`${(len / m).toFixed(1)} m`, (pv.x1 + pv.x2) / 2, (pv.y1 + pv.y2) / 2 - 14, VALUE_FONT, '#257de0');
+    }
+  }
+
+  // Room names
+  for (const l of state.labels) {
+    if (isHot('label', l)) {
+      ctx.font = LABEL_FONT; const tw = ctx.measureText(l.text).width;
+      ctx.fillStyle = tool === 'erase' ? 'rgba(220,60,61,0.18)' : 'rgba(37,125,224,0.16)';
+      ctx.beginPath(); ctx.roundRect(l.x - tw / 2 - 6, l.y - 12, tw + 12, 24, 6); ctx.fill();
+    }
+    haloText(l.text, l.x, l.y, LABEL_FONT);
+  }
+
+  // Router
+  if (state.router) {
+    const r = state.router;
+    ctx.save(); ctx.translate(r.x, r.y);
+    if (isHot('router', r)) {
+      ctx.beginPath(); ctx.arc(0, 0, 21, 0, Math.PI * 2);
+      ctx.fillStyle = tool === 'erase' ? 'rgba(220,60,61,0.3)' : 'rgba(37,125,224,0.3)'; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fillStyle = '#191919'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    for (const rad of [4.6, 8.6]) { ctx.beginPath(); ctx.arc(0, 4.5, rad, -Math.PI * 0.78, -Math.PI * 0.22); ctx.stroke(); }
+    ctx.beginPath(); ctx.arc(0, 4.5, 1.7, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.restore();
+    haloText('Router', r.x, r.y + 27, VALUE_FONT);
+  }
+
+  // Walk path being recorded
+  if (walk) {
+    ctx.save();
+    ctx.strokeStyle = '#257de0'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    walk.path.forEach((a, i) => i ? ctx.lineTo(a.x, a.y) : ctx.moveTo(a.x, a.y));
+    ctx.stroke();
+    const last = walk.path[walk.path.length - 1];
+    if (pointerPos) {
+      ctx.setLineDash([6, 6]); ctx.globalAlpha = 0.7;
+      ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(pointerPos.x, pointerPos.y); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+    }
+    for (const a of walk.path) { ctx.beginPath(); ctx.arc(a.x, a.y, 4, 0, Math.PI * 2); ctx.fillStyle = '#257de0'; ctx.fill(); }
+    const t = performance.now() / 1000 % 1;
+    ctx.beginPath(); ctx.arc(last.x, last.y, 8 + 12 * t, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(37,125,224,${0.8 * (1 - t)})`; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+  }
+
+  // Measurement points (walk readings are smaller and unlabeled, to keep the map readable)
+  state.points.forEach((p) => {
+    const hot = isHot('point', p) || listHoverId === p.id || (p.walkId && listHoverId === p.walkId);
+    const big = !p.walkId;
+    if (hot) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, big ? 15 : 9, 0, Math.PI * 2);
+      ctx.fillStyle = tool === 'erase' ? 'rgba(220,60,61,0.3)' : 'rgba(37,125,224,0.3)'; ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(p.x, p.y, big ? 10 : 5.5, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, big ? 9 : 4.7, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, big ? 6.5 : 3.3, 0, Math.PI * 2); ctx.fillStyle = css(rgbAt(p.rssi)); ctx.fill();
+    if (big) haloText(fmt(p.rssi), p.x + 14, p.y, VALUE_FONT, '#191919', 'left');
+  });
+
+  // Measuring animation
+  if (measuring) {
+    const t = (performance.now() - measuring.start) / 1000;
+    const prog = measuring.samples.length / SAMPLES;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(measuring.x, measuring.y, 12 + 10 * ((t * 1.2) % 1), 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(37,125,224,${0.7 * (1 - ((t * 1.2) % 1))})`; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(measuring.x, measuring.y, 10, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(measuring.x, measuring.y, 10, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2); ctx.strokeStyle = '#257de0'; ctx.stroke();
+    ctx.restore();
+  }
+
+  // Scale bar
+  let L = [0.5, 1, 2, 5, 10, 20, 50].find(v => v * m >= 60) || 50;
+  const sx = 18, sy = H - 18, len = L * m;
+  ctx.save();
+  ctx.strokeStyle = '#555'; ctx.lineWidth = 2; ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.moveTo(sx, sy - 5); ctx.lineTo(sx, sy); ctx.lineTo(sx + len, sy); ctx.lineTo(sx + len, sy - 5); ctx.stroke();
+  ctx.restore();
+  haloText(`${L} m`, sx + len / 2, sy - 10, VALUE_FONT, '#555');
+
+  if (measuring || walk) requestDraw();
+}
+
+// ---------- Interaction ----------
+let tool = 'select', drag = null, hover = null, selected = null, preview = null, pendingScale = null;
+let listHoverId = null, measuring = null, walk = null, pointerPos = null;
+
+const HINTS = {
+  select: '<b>Select:</b> drag the router, points, room names or walls to move them. Press Delete to remove the selected item.',
+  wall: '<b>Wall:</b> drag to draw a normal inside wall. Ends snap to other walls, and almost-straight lines snap straight.',
+  thick: '<b>Thick wall:</b> drag to draw concrete, brick, tiled (bathroom) or outer walls. They block much more signal.',
+  router: '<b>Router:</b> click where your Wi‑Fi router stands.',
+  measure: '<b>Measure:</b> stand somewhere with this laptop, then click that spot on the map. Hold still for about 4 seconds.',
+  walk: '<b>Walk &amp; record:</b> click where you are, then walk slowly with the laptop. Click again each time you stop or turn. Press Esc or Stop when you are done.',
+  label: '<b>Room name:</b> click inside a room to name it (click a name to change it).',
+  scale: '<b>Scale:</b> drag along the plan’s scale bar, or along a wall you know the length of. Then type its real length.',
+  erase: '<b>Delete:</b> click a wall, room name, measurement or the router to remove it.',
+};
+function setTool(t) {
+  if (walk && t !== 'walk') stopWalk();
+  tool = t; preview = null; drag = null; hover = null;
+  if (t !== 'select') selected = null;
+  document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
+  $('#hint').innerHTML = HINTS[t];
+  canvas.style.cursor = { wall: 'crosshair', thick: 'crosshair', scale: 'crosshair', measure: 'crosshair', walk: 'crosshair', router: 'copy', label: 'text' }[t] || 'default';
+  hideTip(); requestDraw();
+}
+
+function hitTest(x, y) {
+  const r = state.router;
+  if (r && Math.hypot(x - r.x, y - r.y) <= 18) return { type: 'router', item: r };
+  for (let i = state.points.length - 1; i >= 0; i--) {
+    const p = state.points[i];
+    if (Math.hypot(x - p.x, y - p.y) <= (p.walkId ? 7 : 11)) return { type: 'point', item: p };
+  }
+  ctx.font = LABEL_FONT;
+  for (let i = state.labels.length - 1; i >= 0; i--) {
+    const l = state.labels[i], tw = ctx.measureText(l.text).width;
+    if (Math.abs(x - l.x) <= tw / 2 + 6 && Math.abs(y - l.y) <= 12) return { type: 'label', item: l };
+  }
+  for (const w of state.walls) {
+    if (Math.hypot(x - w.x1, y - w.y1) <= 8) return { type: 'wallEnd', item: w, end: 1 };
+    if (Math.hypot(x - w.x2, y - w.y2) <= 8) return { type: 'wallEnd', item: w, end: 2 };
+  }
+  let best = null, bd = 8;
+  for (const w of state.walls) {
+    const d = distSeg(x, y, w.x1, w.y1, w.x2, w.y2);
+    if (d < bd) { bd = d; best = { type: 'wall', item: w }; }
+  }
+  return best;
+}
+function removeHit(h) {
+  if (h.type === 'router') state.router = null;
+  else if (h.type === 'point') state.points = state.points.filter(p => p !== h.item);
+  else if (h.type === 'label') state.labels = state.labels.filter(l => l !== h.item);
+  else state.walls = state.walls.filter(w => w !== h.item);
+  if (selected && selected.item === h.item) selected = null;
+}
+function snapToEnds(x, y, exclude) {
+  let best = null, bd = 10;
+  for (const w of state.walls) {
+    if (w === exclude) continue;
+    for (const [ex, ey] of [[w.x1, w.y1], [w.x2, w.y2]]) {
+      const d = Math.hypot(ex - x, ey - y);
+      if (d < bd) { bd = d; best = { x: ex, y: ey }; }
+    }
+  }
+  return best;
+}
+function snapEnd(sx, sy, x, y, exclude) {
+  const e = snapToEnds(x, y, exclude);
+  if (e) return e;
+  const dx = x - sx, dy = y - sy;
+  if (Math.abs(dy) < Math.abs(dx) * 0.13) return { x, y: sy };
+  if (Math.abs(dx) < Math.abs(dy) * 0.13) return { x: sx, y };
+  return { x, y };
+}
+
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || measuring) return;
+  const p = toLogical(e);
+  canvas.setPointerCapture(e.pointerId);
+  if (tool === 'select') {
+    const h = hitTest(p.x, p.y);
+    selected = h;
+    if (h) {
+      const it = h.item;
+      const orig = h.type === 'wall' || h.type === 'wallEnd' ? { x1: it.x1, y1: it.y1, x2: it.x2, y2: it.y2 } : { x: it.x, y: it.y };
+      drag = { h, sx: p.x, sy: p.y, orig, moved: false };
+    }
+    requestDraw();
+  } else if (tool === 'wall' || tool === 'thick') {
+    const s = snapToEnds(p.x, p.y) || p;
+    preview = { kind: tool === 'wall' ? 'thin' : 'thick', x1: s.x, y1: s.y, x2: s.x, y2: s.y };
+  } else if (tool === 'scale') {
+    pendingScale = null;
+    preview = { kind: 'scale', x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+  }
+});
+
+canvas.addEventListener('pointermove', e => {
+  const p = toLogical(e);
+  pointerPos = p;
+  if (drag) {
+    const dx = p.x - drag.sx, dy = p.y - drag.sy;
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+    if (!drag.moved) { pushUndo(); drag.moved = true; hideTip(); }
+    const { h, orig: o } = drag, it = h.item;
+    if (h.type === 'wall') {
+      it.x1 = o.x1 + dx; it.y1 = o.y1 + dy; it.x2 = o.x2 + dx; it.y2 = o.y2 + dy;
+    } else if (h.type === 'wallEnd') {
+      const ox = h.end === 1 ? it.x2 : it.x1, oy = h.end === 1 ? it.y2 : it.y1;
+      const s = snapEnd(ox, oy, clamp(p.x, 0, W), clamp(p.y, 0, H), it);
+      if (h.end === 1) { it.x1 = s.x; it.y1 = s.y; } else { it.x2 = s.x; it.y2 = s.y; }
+    } else {
+      it.x = clamp(o.x + dx, 0, W); it.y = clamp(o.y + dy, 0, H);
+    }
+    invalidate();
+    return;
+  }
+  if (preview) {
+    if (preview.kind === 'scale') { preview.x2 = p.x; preview.y2 = p.y; }
+    else { const s = snapEnd(preview.x1, preview.y1, clamp(p.x, 0, W), clamp(p.y, 0, H)); preview.x2 = s.x; preview.y2 = s.y; }
+    requestDraw();
+    return;
+  }
+  const prev = hover;
+  hover = (tool === 'select' || tool === 'erase' || tool === 'label') ? hitTest(p.x, p.y) : null;
+  if (tool === 'select') canvas.style.cursor = hover ? 'move' : 'default';
+  if (tool === 'erase') canvas.style.cursor = hover ? 'pointer' : 'default';
+  showTip(p);
+  if ((prev && prev.item) !== (hover && hover.item)) requestDraw();
+});
+
+canvas.addEventListener('pointerup', async e => {
+  if (e.button !== 0) return;
+  const p = toLogical(e);
+  if (drag) {
+    const moved = drag.moved; drag = null;
+    if (moved) changed(); else requestDraw();
+    return;
+  }
+  if (preview) {
+    const pv = preview; preview = null;
+    const len = Math.hypot(pv.x2 - pv.x1, pv.y2 - pv.y1);
+    if (pv.kind === 'scale') {
+      if (len < 15) { requestDraw(); toast('Drag a longer line along something you know the length of.'); return; }
+      pendingScale = pv; requestDraw();
+      const ans = await askInline((pv.x1 + pv.x2) / 2, (pv.y1 + pv.y2) / 2, 'Real length of this line (meters)', '', 'decimal');
+      pendingScale = null;
+      const meters = ans == null ? NaN : parseFloat(String(ans).replace(',', '.'));
+      if (meters > 0) {
+        state.mapWidthM = Math.round(W * meters / len * 100) / 100;
+        changed();
+        toast(`Scale set: the map is ${state.mapWidthM.toFixed(1)} m wide.`);
+      } else requestDraw();
+      return;
+    }
+    if (len >= 8) {
+      pushUndo();
+      state.walls.push({ id: uid(), kind: pv.kind, x1: pv.x1, y1: pv.y1, x2: pv.x2, y2: pv.y2 });
+      changed();
+    } else requestDraw();
+    return;
+  }
+  if (measuring) return;
+  if (tool === 'router') {
+    pushUndo();
+    const first = !state.router;
+    state.router = { x: p.x, y: p.y };
+    changed();
+    if (first) toast('Router marked. Next: pick Walk & record and walk around with this laptop.');
+  } else if (tool === 'measure') {
+    startMeasurement(p.x, p.y);
+  } else if (tool === 'walk') {
+    walkClick(p.x, p.y);
+  } else if (tool === 'erase') {
+    const h = hitTest(p.x, p.y);
+    if (h) { pushUndo(); removeHit(h); hover = null; changed(); }
+  } else if (tool === 'label') {
+    const h = hitTest(p.x, p.y);
+    if (h && h.type === 'label') {
+      const t = await askInline(h.item.x, h.item.y, 'Room name', h.item.text);
+      if (t != null) {
+        pushUndo();
+        if (t.trim()) h.item.text = t.trim(); else state.labels = state.labels.filter(l => l !== h.item);
+        changed();
+      }
+    } else {
+      const t = await askInline(p.x, p.y, 'Room name (e.g. Bedroom, Kitchen)');
+      if (t && t.trim()) { pushUndo(); state.labels.push({ id: uid(), x: p.x, y: p.y, text: t.trim().slice(0, 40) }); changed(); }
+    }
+  }
+});
+canvas.addEventListener('pointerleave', () => { pointerPos = null; if (hover) { hover = null; requestDraw(); } hideTip(); });
+
+// Tooltip
+const tipEl = $('#tip');
+function hideTip() { tipEl.hidden = true; }
+function showTip(p) {
+  if (drag || preview || !['select', 'measure', 'erase', 'router', 'label'].includes(tool)) { hideTip(); return; }
+  let html = null;
+  const h = hover || hitTest(p.x, p.y);
+  if (h && h.type === 'point') {
+    const q = h.item, ql = quality(q.rssi);
+    const when = new Date(q.t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    html = `<b>${fmt(q.rssi)} dBm · ${ql.label}</b><br><span>Measured ${esc(when)}${q.band ? ' · ' + esc(q.band) : ''}</span>`;
+  } else if (h && h.type === 'router') {
+    html = '<b>Your router</b><br><span>Move it with the Select tool to try a new spot</span>';
+  } else {
+    const v = fieldAt(p.x, p.y);
+    if (v != null) {
+      const ql = quality(v);
+      html = `<b>about ${fmt(v)} dBm · ${ql.label}</b><br><span>${ql.note}${field.mode === 'measured' ? ' · from nearby measurements' : ' · estimate'}</span>`;
+    }
+  }
+  if (!html) { hideTip(); return; }
+  tipEl.innerHTML = html; tipEl.hidden = false;
+  const sp = toStage(p.x, p.y), sw = stage.clientWidth;
+  const tw = tipEl.offsetWidth;
+  tipEl.style.left = clamp(sp.x + 14, 4, sw - tw - 4) + 'px';
+  tipEl.style.top = (sp.y + 16) + 'px';
+}
+
+// Inline question box (room names, scale)
+function askInline(lx, ly, label, initial = '', inputMode = 'text') {
+  return new Promise(resolve => {
+    const box = $('#ask'), inp = box.querySelector('input');
+    const sp = toStage(lx, ly);
+    box.style.left = clamp(sp.x, 130, stage.clientWidth - 130) + 'px';
+    box.style.top = clamp(sp.y, 0, stage.clientHeight - 80) + 'px';
+    box.querySelector('label span').textContent = label;
+    inp.value = initial; inp.inputMode = inputMode;
+    box.hidden = false; hideTip();
+    inp.focus(); inp.select();
+    let finished = false;
+    const done = v => {
+      if (finished) return; finished = true;
+      box.hidden = true; box.onsubmit = null; inp.onkeydown = null; inp.onblur = null;
+      resolve(v);
+    };
+    box.onsubmit = ev => { ev.preventDefault(); done(inp.value); };
+    inp.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); done(null); } };
+    inp.onblur = () => setTimeout(() => done(inp.value.trim() ? inp.value : null), 150);
+  });
+}
+
+// Toast
+let toastTimer = null;
+function toast(msg, error = false) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.toggle('error', error); t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, error ? 7000 : 4500);
+}
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (!$('#planEditor').hidden) { if (e.key === 'Escape') closePlanEditor(); return; }
+  if (e.target.closest('input, textarea, select')) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (!drag) undo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') {
+    if (measuring) measuring.cancelled = true;
+    if (walk) stopWalk();
+    preview = null; drag = null; selected = null; requestDraw(); return;
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selected) {
+    e.preventDefault(); pushUndo(); removeHit(selected); changed(); return;
+  }
+  const map = { v: 'select', w: 'wall', t: 'thick', r: 'router', m: 'measure', k: 'walk', l: 'label', s: 'scale', e: 'erase' };
+  const t = map[e.key.toLowerCase()];
+  if (t) setTool(t);
+});
+
+// ---------- Live Wi‑Fi reading ----------
+let live = null;
+async function fetchSignal() {
+  try {
+    const r = await fetch('/api/signal', { cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+    return await r.json();
+  } catch (e) { return null; }
+}
+function setLive(s) {
+  live = s;
+  const box = $('#live'), val = $('#liveValue'), sub = $('#liveSub'), net = $('#liveNet');
+  const mark = $('#legendMark'), you = $('#legendYou');
+  const bars = [...document.querySelectorAll('#liveBars rect')];
+  if (!s || !s.ok) {
+    box.classList.add('offline');
+    val.textContent = s ? 'Can’t read Wi‑Fi' : 'Helper not running';
+    sub.textContent = s ? s.error : 'Open this app with “Start SignalWalk.bat” so it can read your Wi‑Fi signal.';
+    net.hidden = true; mark.hidden = true; you.textContent = '';
+    bars.forEach(b => b.classList.remove('on'));
+    $('[data-tool="measure"]').disabled = true;
+    $('[data-tool="walk"]').disabled = true;
+    return;
+  }
+  box.classList.remove('offline');
+  $('[data-tool="measure"]').disabled = false;
+  $('[data-tool="walk"]').disabled = false;
+  const q = quality(s.rssi), lit = [4, 3, 2, 1, 0][bandIndex(s.rssi)] || 0;
+  bars.forEach((b, i) => b.classList.toggle('on', i < Math.max(lit, 1)));
+  val.textContent = `${s.rssi_estimated ? '≈ ' : ''}${fmt(s.rssi)} dBm`;
+  sub.textContent = `${q.label} here · ${s.pct}%`;
+  const rate = s.rx_mbps ? ` · ${Math.round(s.rx_mbps)} Mbps` : '';
+  net.innerHTML = `<b>${esc(s.ssid || 'Wi‑Fi')}</b><br>${esc(s.band || '')}${s.channel ? ' · channel ' + esc(s.channel) : ''}${rate}`;
+  net.hidden = false;
+  mark.hidden = false; mark.style.left = legendPos(s.rssi) + '%';
+  you.innerHTML = `Right here: <b>${fmt(s.rssi)} dBm</b>`;
+}
+async function pollLive() {
+  if (!measuring && !walk) setLive(await fetchSignal());
+  setTimeout(pollLive, 1500);
+}
+
+async function startMeasurement(x, y) {
+  if (measuring) return;
+  if (!live || !live.ok) {
+    toast(live ? live.error : 'Can’t read the Wi‑Fi signal. Start the app with “Start SignalWalk.bat”.', true);
+    return;
+  }
+  hideTip();
+  measuring = { x, y, samples: [], cancelled: false, start: performance.now() };
+  const pill = $('#measuring');
+  const showProgress = () => {
+    pill.innerHTML = `<span class="spinner"></span>Measuring ${measuring.samples.length + 1} of ${SAMPLES}… keep the laptop still <span style="opacity:.6">· Esc to cancel</span>`;
+  };
+  pill.hidden = false; showProgress(); requestDraw();
+  for (let i = 0; i < SAMPLES && !measuring.cancelled; i++) {
+    if (i) await sleep(SAMPLE_GAP);
+    const s = await fetchSignal();
+    if (s && s.ok) { measuring.samples.push(s); setLive(s); }
+    if (measuring.samples.length < SAMPLES) showProgress();
+  }
+  const m = measuring;
+  measuring = null; pill.hidden = true;
+  if (m.cancelled) { toast('Measurement cancelled.'); requestDraw(); return; }
+  if (!m.samples.length) { toast('Couldn’t read the signal. Is Wi‑Fi connected?', true); requestDraw(); return; }
+  // Windows refreshes the reading every second or two: skip the first one (it may still be from the previous spot).
+  const used = m.samples.length >= 4 ? m.samples.slice(1) : m.samples;
+  const rs = used.map(s => s.rssi), last = used[used.length - 1];
+  const rssi = Math.round(mean(rs));
+  pushUndo();
+  state.points.push({
+    id: uid(), x, y, rssi, pct: Math.round(mean(used.map(s => s.pct))),
+    spread: Math.max(...rs) - Math.min(...rs), n: used.length,
+    net: fingerprint(last.ssid), ap: fingerprint(last.bssid), band: last.band, channel: last.channel, rx: last.rx_mbps, t: Date.now(),
+  });
+  changed();
+  const q = quality(rssi);
+  toast(`Saved: ${fmt(rssi)} dBm, ${q.label.toLowerCase()} (${q.note.toLowerCase()}). Move to the next spot.`);
+}
+
+// ---------- Walk & record ----------
+// The signal is read about once a second while you walk. Each click marks where you are
+// at that moment; readings between two clicks are spread along the line between them.
+const WALK_EVERY = 800;   // ms between readings
+const WALK_LAG = 1000;    // Windows reports the signal about a second late
+function startWalk(x, y) {
+  if (!live || !live.ok) {
+    toast(live ? live.error : 'Can’t read the Wi‑Fi signal. Start the app with “Start SignalWalk.bat”.', true);
+    return;
+  }
+  const walkNo = new Set(state.points.filter(p => p.walkId).map(p => p.walkId)).size + 1;
+  walk = { id: 'walk-' + uid(), no: walkNo, path: [{ x, y, t: Date.now() }], pending: [], added: 0, undoPushed: false, timer: null };
+  hideTip(); updateWalkPill(); requestDraw();
+  walkTick();
+}
+async function walkTick() {
+  const w = walk;
+  if (!w) return;
+  const s = await fetchSignal();
+  if (walk !== w) return;
+  if (s && s.ok) { w.pending.push({ ...s, t: Date.now() }); setLive(s); flushWalk(false); }
+  updateWalkPill();
+  w.timer = setTimeout(walkTick, WALK_EVERY);
+}
+function walkClick(x, y) {
+  if (measuring) return;
+  if (!walk) { startWalk(x, y); return; }
+  walk.path.push({ x, y, t: Date.now() });
+  flushWalk(false); updateWalkPill(); requestDraw();
+}
+function flushWalk(final) {
+  const w = walk;
+  if (!w) return;
+  const path = w.path, first = path[0], last = path[path.length - 1];
+  const keep = [], add = [];
+  for (const s of w.pending) {
+    const te = s.t - WALK_LAG; // when the laptop was really at the place this reading describes
+    let pos = null;
+    if (te > last.t) { if (!final) keep.push(s); continue; }
+    if (te <= first.t) { if (first.t - te <= WALK_LAG) pos = first; }
+    else {
+      let i = 1;
+      while (path[i].t < te) i++;
+      const a = path[i - 1], b = path[i], f = (te - a.t) / Math.max(1, b.t - a.t);
+      pos = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+    }
+    if (pos) add.push({
+      id: uid(), walkId: w.id, x: pos.x, y: pos.y, rssi: s.rssi, pct: s.pct, n: 1,
+      net: fingerprint(s.ssid), ap: fingerprint(s.bssid), band: s.band, channel: s.channel, rx: s.rx_mbps, t: s.t,
+    });
+  }
+  w.pending = keep;
+  if (add.length) {
+    if (!w.undoPushed) { pushUndo(); w.undoPushed = true; }
+    state.points.push(...add);
+    w.added += add.length;
+    changed();
+  }
+}
+function stopWalk() {
+  const w = walk;
+  if (!w) return;
+  clearTimeout(w.timer);
+  flushWalk(true);
+  walk = null;
+  $('#walkPill').hidden = true;
+  if (w.added) toast(`Walk ${w.no} saved: ${w.added} real readings.`);
+  else toast('Walk stopped before any readings were placed. Click where you start, walk, then click where you stop.');
+  requestDraw();
+}
+function updateWalkPill() {
+  const pill = $('#walkPill');
+  if (!walk) { pill.hidden = true; return; }
+  const n = walk.added, clicks = walk.path.length;
+  const msg = clicks < 2 ? 'Recording. Walk slowly, then click where you are now'
+                         : `Recording · ${n} reading${n === 1 ? '' : 's'} placed · keep clicking where you are`;
+  pill.innerHTML = `<span class="rec"></span>${msg}<button type="button" id="walkStop">Stop</button>`;
+  pill.hidden = false;
+  $('#walkStop').onclick = () => stopWalk();
+}
+
+// ---------- Sidebar ----------
+function renderSteps() {
+  const s1 = state.walls.length > 0 || !!state.plan, s2 = !!state.router, n = state.points.length;
+  const done = [s1, s2, n >= 3];
+  const cur = done.indexOf(false);
+  ['#step1', '#step2', '#step3'].forEach((id, i) => {
+    const li = $(id);
+    li.classList.toggle('done', done[i]);
+    li.classList.toggle('current', i === cur);
+    li.querySelector('.num').textContent = done[i] ? '✓' : String(i + 1);
+  });
+  $('#step3count').textContent = n ? `${n} real reading${n === 1 ? '' : 's'} so far.` : '';
+}
+
+function renderPoints() {
+  const ul = $('#pointsList');
+  $('#pointsCount').textContent = state.points.length ? String(state.points.length) : '';
+  if (!state.points.length) { ul.innerHTML = '<li class="none-yet">None yet. Pick <b>Walk &amp; record</b> or <b>Measure</b> and click where you stand.</li>'; return; }
+  const timeOf = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  // One row per spot measurement, one row per walk (in the order they were taken).
+  const rows = [], walks = new Map();
+  let spotNo = 0, walkNo = 0;
+  for (const p of state.points) {
+    if (!p.walkId) { rows.push({ spot: p, no: ++spotNo }); continue; }
+    if (!walks.has(p.walkId)) { const g = { walkId: p.walkId, no: ++walkNo, pts: [] }; walks.set(p.walkId, g); rows.push(g); }
+    walks.get(p.walkId).pts.push(p);
+  }
+  ul.innerHTML = rows.map(r => {
+    if (r.spot) {
+      const p = r.spot, near = nearestLabel(p.x, p.y);
+      return `<li data-id="${esc(p.id)}">
+        <span class="sw" style="background:${css(rgbAt(p.rssi))}"></span>
+        <span><b>#${r.no}</b>${near ? ' · ' + esc(near) : ''}<small>${esc(timeOf(p.t))}${p.band ? ' · ' + esc(p.band) : ''}</small></span>
+        <span class="pv">${fmt(p.rssi)} <small>dBm</small></span>
+        <span class="pq">${quality(p.rssi).label}</span>
+        <button class="x" data-del="${esc(p.id)}" title="Delete" aria-label="Delete measurement ${r.no}">×</button>
+      </li>`;
+    }
+    const rs = r.pts.map(p => p.rssi), lo = Math.min(...rs), hi = Math.max(...rs);
+    return `<li data-id="${esc(r.walkId)}">
+      <span class="sw" style="background:linear-gradient(90deg, ${css(rgbAt(lo))} 50%, ${css(rgbAt(hi))} 50%)"></span>
+      <span><b>Walk ${r.no}</b> · ${r.pts.length} readings<small>${esc(timeOf(r.pts[0].t))} · weakest ${quality(lo).label.toLowerCase()}</small></span>
+      <span class="pv">${fmt(lo)}…${fmt(hi)} <small>dBm</small></span>
+      <span class="pq">range</span>
+      <button class="x" data-del="${esc(r.walkId)}" title="Delete this walk" aria-label="Delete walk ${r.no}">×</button>
+    </li>`;
+  }).join('');
+}
+$('#pointsList').addEventListener('click', e => {
+  const id = e.target.closest('[data-del]')?.dataset.del;
+  if (!id) return;
+  pushUndo();
+  state.points = state.points.filter(p => p.id !== id && p.walkId !== id);
+  listHoverId = null;
+  changed();
+});
+$('#pointsList').addEventListener('mouseover', e => {
+  const id = e.target.closest('li[data-id]')?.dataset.id || null;
+  if (id !== listHoverId) { listHoverId = id; requestDraw(); }
+});
+$('#pointsList').addEventListener('mouseleave', () => { listHoverId = null; requestDraw(); });
+
+// Small label on the map saying whether the colours are real readings or a guess.
+function renderViewNote() {
+  const el = $('#viewNote'), f = field, n = state.points.length;
+  if (!f || f.mode === 'none') { el.hidden = true; return; }
+  const s = n === 1 ? '' : 's';
+  el.innerHTML =
+    f.mode === 'measured' ? `<i class="real"></i>Only your ${n} real reading${s}` :
+    f.mode === 'model' ? '<i class="guess"></i>Guess from router and walls only' :
+    !n ? '<i class="guess"></i>Guess only. Nothing measured yet' :
+    `<i class="real"></i>${n} real reading${s}, guess fills the gaps`;
+  el.hidden = false;
+}
+function renderInsights() {
+  renderViewNote();
+  const el = $('#insights'), f = field;
+  if (!f || f.mode === 'none') {
+    let msg = 'Mark your router or take a measurement, and the map will fill with colour.';
+    if (state.view === 'model' && !state.router) msg = '“Router only” needs the router. Pick Router and click where it stands.';
+    if (state.view === 'measured' && !state.points.length) msg = '“Measured only” needs at least one measurement.';
+    el.innerHTML = `<h2>What the map says</h2><p class="muted">${msg}</p>`;
+    return;
+  }
+  const total = f.area || 1;
+  const share = f.bandArea.map(n => n / total);
+  const okShare = share[0] + share[1] + share[2];
+  const n = state.points.length;
+  const where = f.bounds || f.mode === 'measured' ? (f.mode === 'measured' ? 'of the measured area' : 'of your home') : 'of the map';
+  const basis = f.mode === 'measured' ? `Based only on your ${n} measurement${n === 1 ? '' : 's'}. Places far from them stay uncoloured.`
+    : f.mode === 'combined' && n ? `Router position and walls, corrected by your ${n} measurement${n === 1 ? '' : 's'}.`
+    : 'A guess from the router position and walls. Measure to make it real.';
+
+  const rows = QUALITY.map((q, i) => {
+    const mid = [-45, -55, -63.5, -71, -82][i];
+    return `<div class="band"><span class="sw" style="background:${css(rgbAt(mid))}"></span><span>${q.label}</span>
+      <span class="track"><span class="fill" style="width:${(share[i] * 100).toFixed(1)}%"></span></span>
+      <span class="pct">${Math.round(share[i] * 100)}%</span></div>`;
+  }).join('');
+
+  const tips = [];
+  if (!n) tips.push(['', 'This is only a guess so far. Walk around with this laptop and measure. Every room, if you can.']);
+  else if (n < Math.max(4, state.labels.length)) tips.push(['', `Measure a few more spots (you have ${n}). One in every room makes the map much more accurate.`]);
+
+  if (f.minCell) {
+    const mc = f.minCell, q = quality(mc.v);
+    const near = nearestLabel(mc.x, mc.y);
+    const place = near ? `around ${esc(near)}` : `in ${regionName(mc.x, mc.y, f.bounds)}`;
+    if (mc.v < -67) {
+      let why = '';
+      if (state.router) {
+        const wb = wallsBetween(state.router.x, state.router.y, mc.x, mc.y);
+        if (wb.thick) why = ` There ${wb.thick === 1 ? 'is a thick wall' : `are ${wb.thick} thick walls`} between it and the router, and thick walls block most of the signal.`;
+        else if (wb.thin >= 2) why = ` The signal has to go through ${wb.thin} walls to get there.`;
+        else why = ' It is mostly the distance from the router.';
+      }
+      tips.push(['warn', `Weakest area: ${place}, about ${fmt(mc.v)} dBm (${q.label.toLowerCase()}).${why}`]);
+    } else {
+      tips.push(['good', `Even the weakest area (${place}, about ${fmt(mc.v)} dBm) is fine. Your Wi‑Fi covers your home well.`]);
+    }
+  }
+
+  const b = f.bounds;
+  if (state.router && b) {
+    const r = state.router, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+    const rel = Math.hypot(r.x - cx, r.y - cy) / Math.hypot((b.x1 - b.x0) / 2, (b.y1 - b.y0) / 2);
+    if (rel > 0.55) {
+      tips.push(['warn', `Your router is in ${regionName(r.x, r.y, b)} of your home, so a big part of its signal goes out through the outside walls instead of into your rooms. Moving it closer to the middle would spread it more evenly. Try it: drag the router with Select and watch the map.`]);
+    } else if (rel < 0.3) {
+      tips.push(['good', 'Your router sits near the middle of your home, which is the best place for it.']);
+    }
+  }
+  if (live && live.ok && /5/.test(live.band || '') && share[3] + share[4] > 0.15) {
+    tips.push(['', 'You are on 5 GHz Wi‑Fi: fast, but it gets through walls worse than 2.4 GHz. In the weak rooms, the 2.4 GHz network (if your router has one) or a mesh point / extender will help.']);
+  }
+  const aps = new Set(state.points.map(p => p.ap).filter(Boolean));
+  if (aps.size > 1) tips.push(['', `Your laptop switched between ${aps.size} access points while you measured (mesh or extender), so each area shows its nearest one.`]);
+  const nets = new Set(state.points.map(p => p.net).filter(Boolean));
+  if (nets.size > 1) tips.push(['warn', `Measurements come from ${nets.size} different Wi‑Fi networks. For a fair map, measure everything on the same network.`]);
+
+  el.innerHTML = `<h2>What the map says</h2>
+    <div class="headline"><span class="big">${Math.round(okShare * 100)}%</span><span class="what">${where} has good‑enough Wi‑Fi<br>(${fmt(-67)} dBm or better)</span></div>
+    <p class="basis">${basis}</p>
+    <div class="bands">${rows}</div>
+    <ul class="tips">${tips.map(([cls, t]) => `<li class="${cls}"><span>${t}</span></li>`).join('')}</ul>`;
+}
+
+function renderSettings() {
+  const set = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
+  set('#setWidth', Math.round(state.mapWidthM * 10) / 10);
+  set('#setThin', state.thinLoss);
+  set('#setThick', state.thickLoss);
+  $('#btnRemovePlan').hidden = !state.plan;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
+}
+const isEmptyMap = s => !(s.walls.length || s.plan || s.router || s.points.length || s.labels.length);
+let homeChecked = false;
+function updateEmpty() {
+  $('#empty').hidden = !homeChecked || !isEmptyMap(state);
+}
+// A home map stored next to the app (my-home.json): opened automatically when
+// nothing is saved yet, and any time with the "Load my home" button.
+let homeData = null;
+async function loadHomeFile() {
+  try {
+    const r = await fetch('my-home.json', { cache: 'no-store' });
+    if (r.status === 200) { const obj = await r.json(); if (obj && Array.isArray(obj.walls)) homeData = obj; }
+  } catch (e) { /* no file, or opened without the helper */ }
+  document.querySelectorAll('[data-act="home"]').forEach(b => { b.hidden = !homeData; });
+  if (homeData && isEmptyMap(state)) applyHome(false);
+  homeChecked = true; updateEmpty();
+}
+function applyHome(ask) {
+  if (!homeData) return;
+  if (ask && !isEmptyMap(state) &&
+      !confirm('Replace the current map with your home map (my-home.json)? (Undo can bring back walls and measurements.)')) return;
+  if (!isEmptyMap(state)) pushUndo();
+  state = sanitizeState(homeData);
+  selected = null; hover = null;
+  loadPlanImage(); changed();
+  setTool(state.router ? 'measure' : 'router');
+  if (!state.router) toast('Your home map is ready. Next: click where your router stands.');
+}
+function changed() {
+  save(); invalidate();
+  renderSteps(); renderPoints(); renderSettings(); updateEmpty();
+}
+
+// ---------- Legend ----------
+const LMIN = -90, LMAX = -30;
+const legendPos = v => clamp((v - LMIN) / (LMAX - LMIN) * 100, 0, 100);
+function buildLegend() {
+  const stops = [];
+  for (let v = LMIN; v <= LMAX; v += 2) stops.push(`${css(rgbAt(v))} ${legendPos(v).toFixed(1)}%`);
+  const bar = $('#legendBar');
+  bar.style.background = `linear-gradient(to right, ${stops.join(',')})`;
+  bar.innerHTML = [-75, -67, -60, -50].map(v => `<i style="left:${legendPos(v)}%"></i>`).join('');
+  const ranges = [[-90, -75, 'Dead zone'], [-75, -67, 'Weak'], [-67, -60, 'OK'], [-60, -50, 'Good'], [-50, -30, 'Excellent']];
+  $('#legendBands').innerHTML = ranges.map(([a, b, t]) => `<span style="left:${legendPos(a)}%;width:${legendPos(b) - legendPos(a)}%">${t}</span>`).join('');
+  $('#legendTicks').innerHTML = [-90, -80, -70, -60, -50, -40, -30].map(v => `<span style="left:${legendPos(v)}%">${fmt(v)}</span>`).join('');
+}
+
+// ---------- Floor plan, example, files ----------
+// ---------- Floor plan pictures ----------
+// Any picture goes through the same steps: check the file, open it (phone photos are turned
+// the right way up), then crop / rotate / clean it up before it becomes the map background.
+const WORK_MAX = 2000;            // longest side while editing (pixels)
+const PLAN_MAX_W = 1600, PLAN_MAX_H = 1100;
+
+function planFileProblem(file) {
+  const name = (file.name || '').toLowerCase(), type = (file.type || '').toLowerCase();
+  if (type === 'application/pdf' || name.endsWith('.pdf'))
+    return 'PDF files can’t be opened here. Open the PDF, take a screenshot of the floor plan (Windows: Win+Shift+S), then press Ctrl+V on this page.';
+  if (type && !type.startsWith('image/'))
+    return 'That file isn’t a picture. Use a photo, a screenshot, or a JPG / PNG file.';
+  if (file.size > 40 * 1024 * 1024)
+    return 'That picture is very large (over 40 MB). Take a screenshot of it, or save a smaller copy.';
+  return null;
+}
+
+// Returns a canvas with the picture (white behind any transparency), or null if it can't be read.
+async function pictureToCanvas(file) {
+  let src = null, url = null;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) {
+    url = URL.createObjectURL(file);
+    const img = new Image(); img.src = url;
+    try { await img.decode(); src = img; } catch (e2) { src = null; }
+  }
+  try {
+    const w = src && (src.naturalWidth || src.width), h = src && (src.naturalHeight || src.height);
+    if (!w || !h) return null;
+    const k = Math.min(1, WORK_MAX / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(src, 0, 0, c.width, c.height);
+    x.getImageData(0, 0, 1, 1); // throws if the browser won't let us read this picture
+    return c;
+  } catch (e) { return null; }
+  finally { if (url) URL.revokeObjectURL(url); if (src && src.close) src.close(); }
+}
+
+async function openPlanFile(file) {
+  if (!file) return;
+  const problem = planFileProblem(file);
+  if (problem) { toast(problem, true); return; }
+  toast('Opening the picture…');
+  const c = await pictureToCanvas(file);
+  if (!c) {
+    const heic = /hei[cf]/i.test(file.type || '') || /\.(heic|heif)$/i.test(file.name || '');
+    toast(heic ? 'This browser can’t open iPhone HEIC pictures. Take a screenshot of the plan instead, or send the photo as JPG.'
+               : 'That picture could not be opened. Try a JPG or PNG, or take a screenshot of the plan.', true);
+    return;
+  }
+  if (c.width < 60 || c.height < 60) { toast('That picture is too small to use as a floor plan.', true); return; }
+  $('#toast').hidden = true;
+  openPlanEditor(c);
+}
+
+function rotateCanvas(src, quarter) {
+  if (!quarter) return src;
+  const c = document.createElement('canvas'), side = quarter % 2 === 1;
+  c.width = side ? src.height : src.width; c.height = side ? src.width : src.height;
+  const x = c.getContext('2d');
+  x.translate(c.width / 2, c.height / 2); x.rotate(quarter * Math.PI / 2);
+  x.drawImage(src, -src.width / 2, -src.height / 2);
+  return c;
+}
+
+// Value at quantile q (0..1) of a big array, from an even sample of it.
+function percentile(arr, q) {
+  const step = Math.max(1, Math.floor(arr.length / 40000)), sample = [];
+  for (let i = 0; i < arr.length; i += step) sample.push(arr[i]);
+  sample.sort((a, b) => a - b);
+  return sample[Math.min(sample.length - 1, Math.floor(q * sample.length))];
+}
+
+// "Clean up": turns photos of paper plans (uneven light, grey paper, shadows) and dark-mode
+// screenshots into dark lines on white, so the signal colours show through the background.
+function cleanPicture(src) {
+  const w = src.width, h = src.height, n = w * h;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(src, 0, 0);
+  const img = x.getImageData(0, 0, w, h), p = img.data;
+  const g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
+  if (percentile(g, 0.5) < 110) for (let i = 0; i < n; i++) g[i] = 255 - g[i]; // light lines on dark: flip
+
+  // Paper brightness, block by block (brightest value in each block, widened and smoothed).
+  const B = Math.max(8, Math.round(Math.max(w, h) / 48));
+  const bw = Math.ceil(w / B), bh = Math.ceil(h / B);
+  let bg = new Float32Array(bw * bh);
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) {
+    const k = Math.floor(y / B) * bw + Math.floor(xx / B), v = g[y * w + xx];
+    if (v > bg[k]) bg[k] = v;
+  }
+  const pass = (fn) => {
+    const out = new Float32Array(bw * bh);
+    for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+      const vals = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const yy = by + dy, xq = bx + dx;
+        if (yy >= 0 && yy < bh && xq >= 0 && xq < bw) vals.push(bg[yy * bw + xq]);
+      }
+      out[by * bw + bx] = fn(vals);
+    }
+    bg = out;
+  };
+  pass(v => Math.max(...v));            // bridge thick walls and dark boxes
+  pass(v => mean(v)); pass(v => mean(v)); // smooth the light falloff
+  const bgAt = (xx, y) => {             // bilinear lookup
+    const fx = clamp(xx / B - 0.5, 0, bw - 1), fy = clamp(y / B - 0.5, 0, bh - 1);
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(bw - 1, x0 + 1), y1 = Math.min(bh - 1, y0 + 1);
+    const tx = fx - x0, ty = fy - y0;
+    const a = bg[y0 * bw + x0] * (1 - tx) + bg[y0 * bw + x1] * tx;
+    const b = bg[y1 * bw + x0] * (1 - tx) + bg[y1 * bw + x1] * tx;
+    return Math.max(60, a * (1 - ty) + b * ty);
+  };
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { const i = y * w + xx; g[i] = Math.min(255, g[i] / bgAt(xx, y) * 255); }
+
+  // Levels: near-white becomes white, the darkest lines become black.
+  const black = Math.min(percentile(g, 0.005), 150), white = 228;
+  for (let i = 0; i < n; i++) {
+    const v = clamp((g[i] - black) / (white - black), 0, 1) * 255;
+    p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v; p[i * 4 + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+
+// Where the sheet of paper is in a photo: the biggest bright area, leaving out a table or
+// a dark viewer background around it. The whole picture when nothing like that shows.
+function paperBox(c) {
+  const w = c.width, h = c.height, n = w * h, all = { x: 0, y: 0, w, h };
+  const p = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = 0.299 * p[i * 4] + 0.587 * p[i * 4 + 1] + 0.114 * p[i * 4 + 2];
+  if (percentile(g, 0.5) < 110) for (let i = 0; i < n; i++) g[i] = 255 - g[i];
+  // Brightest value in each block: paper shows through between the lines, a table doesn't.
+  const B = Math.max(8, Math.round(Math.max(w, h) / 48)), bw = Math.ceil(w / B), bh = Math.ceil(h / B), nb = bw * bh;
+  const bmax = new Float32Array(nb);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = Math.floor(y / B) * bw + Math.floor(x / B);
+    if (g[y * w + x] > bmax[k]) bmax[k] = g[y * w + x];
+  }
+  const level = percentile(bmax, 0.9), seen = new Uint8Array(nb);
+  const isPaper = k => bmax[k] >= level * 0.55;
+  let best = null;
+  for (let s = 0; s < nb; s++) {
+    if (seen[s] || !isPaper(s)) continue;
+    const stack = [s], r = { size: 0, x0: bw, y0: bh, x1: 0, y1: 0 }; seen[s] = 1;
+    while (stack.length) {
+      const k = stack.pop(), kx = k % bw, ky = (k - kx) / bw;
+      r.size++; r.x0 = Math.min(r.x0, kx); r.x1 = Math.max(r.x1, kx); r.y0 = Math.min(r.y0, ky); r.y1 = Math.max(r.y1, ky);
+      for (const [nx, ny] of [[kx - 1, ky], [kx + 1, ky], [kx, ky - 1], [kx, ky + 1]]) {
+        const q = ny * bw + nx;
+        if (nx >= 0 && nx < bw && ny >= 0 && ny < bh && !seen[q] && isPaper(q)) { seen[q] = 1; stack.push(q); }
+      }
+    }
+    if (!best || r.size > best.size) best = r;
+  }
+  if (!best || best.size < nb * 0.1) return all;
+  let around = 0; // background blocks outside the paper
+  for (let k = 0; k < nb; k++) {
+    const kx = k % bw, ky = (k - kx) / bw;
+    if (!isPaper(k) && (kx < best.x0 || kx > best.x1 || ky < best.y0 || ky > best.y1)) around++;
+  }
+  if (around < nb * 0.08) return all;
+  // One block inwards where the paper meets the background, to leave out its edge.
+  const x0 = best.x0 > 0 ? (best.x0 + 1) * B : 0, y0 = best.y0 > 0 ? (best.y0 + 1) * B : 0;
+  const x1 = best.x1 < bw - 1 ? best.x1 * B : w, y1 = best.y1 < bh - 1 ? best.y1 * B : h;
+  return (x1 - x0 < 60 || y1 - y0 < 60) ? all : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+// Box around everything inside `area` that isn't blank paper, with a small margin.
+function contentBox(c, area) {
+  const W0 = c.width, H0 = c.height;
+  const a = area || { x: 0, y: 0, w: W0, h: H0 }, w = a.w, h = a.h;
+  const d = c.getContext('2d', { willReadFrequently: true }).getImageData(a.x, a.y, w, h).data;
+  const rows = new Uint32Array(h), cols = new Uint32Array(w);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] < 140) { rows[y]++; cols[x]++; }
+  }
+  const minRow = Math.max(2, w * 0.002), minCol = Math.max(2, h * 0.002);
+  let y0 = rows.findIndex(v => v >= minRow), x0 = cols.findIndex(v => v >= minCol);
+  if (y0 < 0 || x0 < 0) return { ...a };
+  let y1 = h - 1; while (y1 > y0 && rows[y1] < minRow) y1--;
+  let x1 = w - 1; while (x1 > x0 && cols[x1] < minCol) x1--;
+  const m = Math.round(Math.max(W0, H0) * 0.02);
+  x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w, x1 + 1 + m); y1 = Math.min(h, y1 + 1 + m);
+  return (x1 - x0 < 40 || y1 - y0 < 40) ? { ...a } : { x: a.x + x0, y: a.y + y0, w: x1 - x0, h: y1 - y0 };
+}
+
+const PE = { base: null, rot: 0, clean: true, view: null, crop: null, drag: null, cache: new Map() };
+const peCanvas = $('#peCanvas');
+
+function peView(clean = PE.clean) {
+  const key = `${PE.rot}-${clean}`;
+  if (!PE.cache.has(key)) PE.cache.set(key, clean ? cleanPicture(peView(false)) : rotateCanvas(PE.base, PE.rot));
+  return PE.cache.get(key);
+}
+function peAutoBox() {
+  const key = `paper-${PE.rot}`;
+  if (!PE.cache.has(key)) PE.cache.set(key, paperBox(peView(false)));
+  return contentBox(PE.view, PE.cache.get(key));
+}
+function peRefresh(resetCrop) {
+  PE.view = peView();
+  if (resetCrop || !PE.crop) PE.crop = peAutoBox();
+  $('#peClean').checked = PE.clean;
+  peDraw();
+}
+function peDraw() {
+  const v = PE.view; if (!v) return;
+  const st = $('#peStage').getBoundingClientRect();
+  if (!st.width || !st.height) return;
+  const s = Math.min(st.width / v.width, st.height / v.height), dprE = window.devicePixelRatio || 1;
+  peCanvas.style.width = v.width * s + 'px'; peCanvas.style.height = v.height * s + 'px';
+  peCanvas.width = Math.round(v.width * s * dprE); peCanvas.height = Math.round(v.height * s * dprE);
+  const x = peCanvas.getContext('2d');
+  x.setTransform(s * dprE, 0, 0, s * dprE, 0, 0);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(v, 0, 0);
+  const c = PE.crop;
+  x.fillStyle = 'rgba(15,15,15,0.55)';
+  x.fillRect(0, 0, v.width, c.y);
+  x.fillRect(0, c.y + c.h, v.width, v.height - c.y - c.h);
+  x.fillRect(0, c.y, c.x, c.h);
+  x.fillRect(c.x + c.w, c.y, v.width - c.x - c.w, c.h);
+  x.strokeStyle = '#257de0'; x.lineWidth = 2.5 / s; x.strokeRect(c.x, c.y, c.w, c.h);
+}
+function pePoint(e) {
+  const r = peCanvas.getBoundingClientRect();
+  return { x: clamp((e.clientX - r.left) / r.width * PE.view.width, 0, PE.view.width),
+           y: clamp((e.clientY - r.top) / r.height * PE.view.height, 0, PE.view.height) };
+}
+peCanvas.addEventListener('pointerdown', e => {
+  if (!PE.view) return;
+  const p = pePoint(e);
+  PE.drag = { x: p.x, y: p.y, prev: PE.crop };
+  peCanvas.setPointerCapture(e.pointerId);
+});
+peCanvas.addEventListener('pointermove', e => {
+  if (!PE.drag) return;
+  const p = pePoint(e), d = PE.drag;
+  PE.crop = { x: Math.min(d.x, p.x), y: Math.min(d.y, p.y), w: Math.abs(p.x - d.x), h: Math.abs(p.y - d.y) };
+  peDraw();
+});
+peCanvas.addEventListener('pointerup', () => {
+  if (!PE.drag) return;
+  if (PE.crop.w < 30 || PE.crop.h < 30) PE.crop = PE.drag.prev; // a click, not a box
+  PE.drag = null; peDraw();
+});
+
+function openPlanEditor(base) {
+  PE.base = base; PE.rot = 0; PE.clean = true; PE.crop = null; PE.cache.clear();
+  $('#planEditor').hidden = false; hideTip();
+  requestAnimationFrame(() => peRefresh(true));
+}
+function closePlanEditor() {
+  $('#planEditor').hidden = true;
+  PE.base = PE.view = PE.crop = null; PE.cache.clear();
+}
+function finishPlan() {
+  const v = PE.view, c = PE.crop;
+  if (!v || !c) return;
+  if ((state.walls.length || state.points.length || state.router) &&
+      !confirm('Use this as your new floor plan? Your walls, router and measurements stay where they are, so redraw them if this is a different home.')) return;
+  const k = Math.min(1, PLAN_MAX_W / c.w, PLAN_MAX_H / c.h);
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(c.w * k)); out.height = Math.max(1, Math.round(c.h * k));
+  const x = out.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(v, c.x, c.y, c.w, c.h, 0, 0, out.width, out.height);
+  // Line drawings stay sharper as PNG; photos are much smaller as JPEG.
+  const png = out.toDataURL('image/png'), jpg = out.toDataURL('image/jpeg', 0.88);
+  const src = png.length <= jpg.length * 1.3 ? png : jpg;
+  closePlanEditor();
+  const margin = 16, fs = Math.min((W - 2 * margin) / out.width, (H - 2 * margin) / out.height);
+  const w = out.width * fs, h = out.height * fs;
+  state.plan = { src, x: (W - w) / 2, y: (H - h) / 2, w, h };
+  loadPlanImage(); changed();
+  setTool('scale');
+  toast('Floor plan added. Now set its size: drag the Scale tool along the plan’s scale bar or a wall you know, then type the real length.');
+}
+$('#peRotL').addEventListener('click', () => { PE.rot = (PE.rot + 3) % 4; peRefresh(true); });
+$('#peRotR').addEventListener('click', () => { PE.rot = (PE.rot + 1) % 4; peRefresh(true); });
+$('#peFit').addEventListener('click', () => { PE.crop = peAutoBox(); peDraw(); });
+$('#peAll').addEventListener('click', () => { PE.crop = { x: 0, y: 0, w: PE.view.width, h: PE.view.height }; peDraw(); });
+$('#peClean').addEventListener('change', e => { PE.clean = e.target.checked; peRefresh(false); });
+$('#peCancel').addEventListener('click', closePlanEditor);
+$('#peOk').addEventListener('click', finishPlan);
+new ResizeObserver(() => { if (!$('#planEditor').hidden) peDraw(); }).observe($('#peStage'));
+
+// Paste a screenshot (Ctrl+V) or drop a picture / saved map anywhere on the page.
+document.addEventListener('paste', e => {
+  if (e.target.closest && e.target.closest('input, textarea')) return;
+  const item = [...(e.clipboardData?.items || [])].find(i => i.kind === 'file');
+  if (item) { e.preventDefault(); openPlanFile(item.getAsFile()); }
+});
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+document.addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); stage.classList.add('dropping'); } });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) stage.classList.remove('dropping'); });
+document.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault(); stage.classList.remove('dropping');
+  const f = e.dataTransfer.files[0];
+  if (!f) return;
+  if (/\.json$/i.test(f.name) || f.type === 'application/json') importFile(f); else openPlanFile(f);
+});
+
+function loadExample() {
+  if ((state.walls.length || state.router || state.points.length || state.plan) &&
+      !confirm('Replace your current map with the example? (Your measurements will be removed. Undo can bring the walls back.)')) return;
+  pushUndo();
+  state.mapWidthM = 14;
+  const k = W / 14;
+  const seg = (x1, y1, x2, y2, kind = 'thin') => ({ id: uid(), kind, x1: x1 * k, y1: y1 * k, x2: x2 * k, y2: y2 * k });
+  state.walls = [
+    seg(1, 0.7, 13, 0.7, 'thick'), seg(13, 0.7, 13, 8.7, 'thick'), seg(13, 8.7, 1, 8.7, 'thick'), seg(1, 8.7, 1, 0.7, 'thick'),
+    seg(1, 4.7, 2.6, 4.7), seg(3.5, 4.7, 5.6, 4.7), seg(6.5, 4.7, 9.6, 4.7), seg(10.6, 4.7, 13, 4.7),
+    seg(5.5, 0.7, 5.5, 3.7),
+    seg(4, 4.7, 4, 8.7, 'thick'),
+    seg(8.5, 4.7, 8.5, 8.7),
+  ];
+  const lab = (x, y, text) => ({ id: uid(), x: x * k, y: y * k, text });
+  state.labels = [lab(3.25, 2.6, 'Bedroom'), lab(9.25, 2.6, 'Living room'), lab(2.5, 6.7, 'Bathroom'), lab(6.25, 6.7, 'Bedroom 2'), lab(10.75, 6.7, 'Kitchen')];
+  state.router = { x: 12.2 * k, y: 1.5 * k };
+  state.points = [];
+  state.plan = null; loadPlanImage();
+  changed();
+  toast('Example loaded. Draw your own walls over it, or press “Start over” in Settings when you are ready.');
+}
+
+function exportFile() {
+  const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `signalwalk-map-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function importFile(file) {
+  if (!file) return;
+  try {
+    const obj = JSON.parse(await file.text());
+    if (!obj || !Array.isArray(obj.walls) || !Array.isArray(obj.points)) throw new Error('bad');
+    pushUndo();
+    state = sanitizeState(obj);
+    selected = null; hover = null;
+    loadPlanImage(); changed();
+    toast('Map opened.');
+  } catch (e) { toast('That file is not a SignalWalk map file.', true); }
+}
+
+// ---------- Wiring ----------
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
+  state.view = b.dataset.view; changed();
+}));
+document.addEventListener('click', e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'upload') $('#planFile').click();
+  else if (act === 'example') loadExample();
+  else if (act === 'home') applyHome(true);
+  else if (act === 'draw') { $('#empty').hidden = true; setTool('wall'); }
+});
+$('#planFile').addEventListener('change', e => { openPlanFile(e.target.files[0]); e.target.value = ''; });
+$('#importFile').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
+$('#btnUndo').addEventListener('click', undo);
+$('#btnExport').addEventListener('click', exportFile);
+$('#btnImport').addEventListener('click', () => $('#importFile').click());
+$('#btnRemovePlan').addEventListener('click', () => { state.plan = null; loadPlanImage(); changed(); });
+$('#btnClearPts').addEventListener('click', () => {
+  if (!state.points.length) return;
+  if (!confirm(`Delete all ${state.points.length} measurements? (Undo can bring them back.)`)) return;
+  pushUndo(); state.points = []; changed();
+});
+$('#btnReset').addEventListener('click', () => {
+  if (!confirm('Start over? This clears the walls, router, room names, floor plan and measurements.')) return;
+  pushUndo();
+  const keep = { mapWidthM: state.mapWidthM, thinLoss: state.thinLoss, thickLoss: state.thickLoss };
+  state = Object.assign(defaults(), keep);
+  selected = null; hover = null; loadPlanImage(); changed();
+});
+const numSetting = (id, key, min, max) => $(id).addEventListener('change', e => {
+  const v = parseFloat(String(e.target.value).replace(',', '.'));
+  if (v >= min && v <= max) { state[key] = v; changed(); } else renderSettings();
+});
+numSetting('#setWidth', 'mapWidthM', 2, 200);
+numSetting('#setThin', 'thinLoss', 0, 40);
+numSetting('#setThick', 'thickLoss', 0, 60);
+
+// ---------- Start ----------
+buildLegend();
+loadPlanImage();
+setTool('select');
+changed();
+fit();
+loadHomeFile();
+pollLive();
+})();
+</script>
+</body>
+</html>
